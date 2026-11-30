@@ -10,8 +10,11 @@ state=0; pmset -g | grep -qE 'SleepDisabled[[:space:]]+1' && state=1
 
 log() { echo "$(date "+%Y-%m-%d %H:%M:%S") $*"; }   # launchd writes stdout to /var/log/caffeinate-doubleshot.log
 
-lid_closed() {
-  ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = Yes'
+# True when macOS itself would sleep on the closed lid. AppleClamshellState alone
+# is also Yes in clamshell mode with an external display, where sleeping would
+# turn the monitor off. AppleClamshellCausesSleep is No in that case.
+lid_sleeps() {
+  ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellCausesSleep" = Yes'
 }
 
 # On battery below this %, allow sleep even if caffeinate runs. Default 15.
@@ -36,11 +39,12 @@ set_state() {
   pmset -a disablesleep "$1"
   state="$1"
   log "disablesleep=$1"
-  # If caffeinate ended while the lid is shut, sleep now instead of
-  # staying awake until the next lid event. Only when sleep was disabled
-  # before: a start with the lid closed (boot in clamshell mode,
-  # `doubleshot enable` over SSH) must not put it to sleep.
-  if [ "$1" = 0 ] && [ "$prev" = 1 ] && lid_closed; then
+  # If caffeinate ended while the lid is shut and nothing keeps the Mac awake
+  # (no external display), sleep now instead of staying awake until the next
+  # lid event. Only when sleep was disabled before: a start with the lid
+  # closed (boot in clamshell mode, `doubleshot enable` over SSH) must not
+  # put it to sleep.
+  if [ "$1" = 0 ] && [ "$prev" = 1 ] && lid_sleeps; then
     log "lid closed, sleeping now"
     pmset sleepnow
   fi
