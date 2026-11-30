@@ -29,7 +29,7 @@ Keep the top level to `README.md`, `AGENTS.md` and `.gitignore` (plus `.github/`
 ## Behaviour that must not break
 
 - Any `caffeinate` process triggers it, regardless of what started it (Raycast, Terminal, other apps). Do not filter by parent process.
-- When `caffeinate` ends while the lid is closed, the Mac must sleep immediately (`pmset sleepnow`). Only when sleep was disabled before: a daemon start with the lid closed (boot in clamshell mode, `doubleshot enable` over SSH) must not sleep. The daemon starts from the current `SleepDisabled` value, so a leftover 1 from a killed daemon still leads to sleep.
+- When `caffeinate` ends while the lid is closed, the Mac must sleep immediately (`pmset sleepnow`). Only when macOS would sleep on the closed lid itself (`AppleClamshellCausesSleep` = Yes). In clamshell mode with an external display it is No, and the Mac must stay awake. Only when sleep was disabled before: a daemon start with the lid closed (boot in clamshell mode, `doubleshot enable` over SSH) must not sleep. The daemon starts from the current `SleepDisabled` value, so a leftover 1 from a killed daemon still leads to sleep.
 - The daemon script lives in a root-only directory. On Intel Macs with Homebrew, `/usr/local/bin` belongs to the user, and launchd runs the script at the plist path as root.
 - On battery below `MIN_BATTERY` (default 15%, set with `doubleshot battery`), sleep is allowed again even while `caffeinate` runs. The daemon parses the config file and never sources it, because it runs as root.
 - Every exit path (daemon stop, `doubleshot disable`, uninstall) must leave `disablesleep` at 0. A stuck `disablesleep 1` keeps a closed laptop running and heating up.
@@ -65,5 +65,6 @@ Runners have no lid or battery, so test these on a real MacBook after `./src/ins
 | `caffeinate -t 60`, close lid | `pmset -g log` shows `Software Sleep` about 60 s later |
 | On battery, `doubleshot battery 100`, start `caffeinate`, close lid | Mac sleeps within ~3 s |
 | External display attached, lid closed, no `caffeinate`, run `doubleshot enable` or reboot | Mac stays awake |
+| External display and power attached, lid closed, run `caffeinate -t 10` | Mac stays awake, monitor stays on, no `lid closed, sleeping now` in `doubleshot log` |
 
 State changes are logged to `/var/log/caffeinate-doubleshot.log` (`doubleshot log`).
