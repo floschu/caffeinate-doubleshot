@@ -35,11 +35,12 @@ battery_low() {
 }
 
 # True when the battery is at MAX_TEMP °C or above, on battery or power.
-# AppleSmartBattery reports it in hundredths of a degree. 0 turns it off.
+# BatteryData in ioreg holds it in hundredths of a degree. Newer macOS has it
+# only there, older also as a top-level key. 0 turns it off.
 too_hot() {
   local t
   [ "$MAX_TEMP" -gt 0 ] || return 1
-  t=$(ioreg -rn AppleSmartBattery | grep -Eo '"Temperature" = [0-9]+' | grep -Eo '[0-9]+$')
+  t=$(ioreg -r -k BatteryData -d 1 | grep -Eo '"Temperature" ?= ?[0-9]+' | head -1 | grep -Eo '[0-9]+$')
   [ -n "$t" ] && [ $((t / 100)) -ge "$MAX_TEMP" ]
 }
 

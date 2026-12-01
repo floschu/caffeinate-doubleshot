@@ -54,7 +54,7 @@ set_conf() {
 
 battery_temp() {
   local t
-  t=$(ioreg -rn AppleSmartBattery | grep -Eo '"Temperature" = [0-9]+' | grep -Eo '[0-9]+$' || true)
+  t=$(ioreg -r -k BatteryData -d 1 | grep -Eo '"Temperature" ?= ?[0-9]+' | head -1 | grep -Eo '[0-9]+$' || true)
   if [ -n "$t" ]; then echo "$((t / 100))°C"; else echo "no battery"; fi
 }
 
