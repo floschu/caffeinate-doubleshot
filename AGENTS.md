@@ -15,6 +15,7 @@ Caffeinate Doubleshot keeps a MacBook awake with the lid closed while any `caffe
 | `src/install.sh` | Installs or updates. Works from a clone or piped from curl (`curl ... \| sudo bash`), in which case it downloads the other files from the release it came from. Also writes the newsyslog rule and restarts the daemon through `doubleshot enable`. |
 | `.github/workflows/ci.yml` | Installs on a macOS runner and checks completion, sleep toggling, enable and disable, the battery setting, uninstall and update. |
 | `.github/ci-helpers.sh` | Shell functions for CI steps, loaded through `BASH_ENV`. |
+| `.github/pull_request_template.md` | PR description: a changes table and a testing table for checks on a real MacBook. |
 | `.github/workflows/release.yml` | On a `vX.Y.Z` tag: runs CI, sets `VERSION` in the scripts and publishes a GitHub release with the five `src/` files. |
 | `/usr/local/etc/caffeinate-doubleshot.conf` | Not in the repo. Written by `doubleshot battery`, holds `MIN_BATTERY=<n>`. The daemon reads it on every poll. Missing means 15. |
 | `/etc/newsyslog.d/caffeinate-doubleshot.conf` | Not in the repo. Written by `install.sh`. Rotates the log at 100 KB and keeps 3 archives. |
