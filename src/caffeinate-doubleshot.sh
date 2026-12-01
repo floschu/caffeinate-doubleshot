@@ -3,7 +3,7 @@
 # Runs as root via launchd. Toggles `pmset disablesleep`.
 
 INTERVAL=3
-CONF=/usr/local/etc/caffeinate-doubleshot.conf   # written by `doubleshot battery`
+CONF=/usr/local/etc/caffeinate-doubleshot.conf   # written by `doubleshot battery` and `doubleshot temperature`
 # Start from the current flag. A leftover 1 (a killed daemon, a crash) then counts
 # as held awake, so set_state puts a Mac with a closed lid to sleep.
 state=0; pmset -g | grep -qE 'SleepDisabled[[:space:]]+1' && state=1
@@ -17,12 +17,12 @@ lid_sleeps() {
   ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellCausesSleep" = Yes'
 }
 
-# On battery below this %, allow sleep even if caffeinate runs. Default 15.
+# Reads KEY=<number> from the config, or prints the default.
 # Parsed, not sourced, so the root daemon never runs code from the file.
-min_battery() {
+conf_value() {
   local v
-  v=$(grep -Eo '^MIN_BATTERY=[0-9]+$' "$CONF" 2>/dev/null | cut -d= -f2)
-  echo "${v:-15}"
+  v=$(grep -Eo "^$1=[0-9]+\$" "$CONF" 2>/dev/null | cut -d= -f2)
+  echo "${v:-$2}"
 }
 
 # True when running on battery and charge is below MIN_BATTERY.
@@ -32,6 +32,16 @@ battery_low() {
   grep -q "'Battery Power'" <<<"$batt" || return 1
   pct=$(grep -Eo '[0-9]+%' <<<"$batt" | head -1 | tr -d %)
   [ -n "$pct" ] && [ "$pct" -lt "$MIN_BATTERY" ]
+}
+
+# True when the battery is at MAX_TEMP °C or above, on battery or power.
+# BatteryData in ioreg holds it in hundredths of a degree. Newer macOS has it
+# only there, older also as a top-level key. 0 turns it off.
+too_hot() {
+  local t
+  [ "$MAX_TEMP" -gt 0 ] || return 1
+  t=$(ioreg -r -k BatteryData -d 1 | grep -Eo '"Temperature" ?= ?[0-9]+' | head -1 | grep -Eo '[0-9]+$')
+  [ -n "$t" ] && [ $((t / 100)) -ge "$MAX_TEMP" ]
 }
 
 set_state() {
@@ -55,11 +65,14 @@ trap cleanup TERM INT HUP
 
 log "started, disablesleep=$state"
 while true; do
-  MIN_BATTERY=$(min_battery)
+  MIN_BATTERY=$(conf_value MIN_BATTERY 15)
+  MAX_TEMP=$(conf_value MAX_TEMP 45)
   want=0
   if pgrep -x caffeinate >/dev/null; then
     if battery_low; then
       [ "$state" = 1 ] && log "battery below ${MIN_BATTERY}%, allowing sleep"
+    elif too_hot; then
+      [ "$state" = 1 ] && log "battery at ${MAX_TEMP}°C or above, allowing sleep"
     else
       want=1
     fi
