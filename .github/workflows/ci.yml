@@ -72,12 +72,19 @@ jobs:
           kill "$pid"
           expect_sleep_disabled 0
 
-      - name: Battery limit
+      - name: Battery and temperature limits
         run: |
           [ "$(doubleshot battery)" = 15% ]
+          [ "$(doubleshot temperature)" = 45°C ]
           doubleshot battery 30
+          doubleshot temperature 50
           [ "$(doubleshot battery)" = 30% ]
+          [ "$(doubleshot temperature)" = 50°C ]   # both kept in one file
+          doubleshot battery 25
+          [ "$(doubleshot temperature)" = 50°C ]
           if doubleshot battery 101; then exit 1; fi
+          if doubleshot temperature 101; then exit 1; fi
+          doubleshot | grep -E 'Temperature: +no battery, limit 50°C'   # runners have no battery
 
       - name: Uninstall
         run: |
