@@ -10,11 +10,15 @@ state=0; pmset -g | grep -qE 'SleepDisabled[[:space:]]+1' && state=1
 
 log() { echo "$(date "+%Y-%m-%d %H:%M:%S") $*"; }   # launchd writes stdout to /var/log/caffeinate-doubleshot.log
 
-# True when macOS itself would sleep on the closed lid. AppleClamshellState alone
-# is also Yes in clamshell mode with an external display, where sleeping would
-# turn the monitor off. AppleClamshellCausesSleep is No in that case.
+# True when the lid is closed and macOS itself would sleep on it. Needs both keys.
+# AppleClamshellState alone is also Yes in clamshell mode with an external display,
+# where sleeping would turn the monitor off. AppleClamshellCausesSleep is No in that
+# case, but Yes without an external display even while the lid is open.
 lid_sleeps() {
-  ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellCausesSleep" = Yes'
+  local s
+  s=$(ioreg -r -k AppleClamshellState -d 4)
+  grep -q '"AppleClamshellState" = Yes' <<<"$s" &&
+    grep -q '"AppleClamshellCausesSleep" = Yes' <<<"$s"
 }
 
 # Reads KEY=<number> from the config, or prints the default.
